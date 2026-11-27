@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aplicação interativa — Notação Científica</title>
+<style>
+  :root {
+    --blue:#0785f8; --blue-light:#8dc8ff; --ink:#161616;
+    --muted:#666; --line:#d9d9d9; --panel:#f3f3f3;
+  }
+  * { box-sizing:border-box; }
+  body {
+    margin:0; min-height:100vh; padding:18px;
+    display:flex; align-items:center; justify-content:center;
+    background:#fff; color:var(--ink);
+    font-family:Arial, Helvetica, sans-serif;
+  }
+  .app {
+    width:min(100%, 1040px); min-height:410px;
+    display:grid; grid-template-columns:1fr 1fr;
+    border:1px solid #dedede; border-radius:48px;
+    overflow:hidden; background:#fff;
+    box-shadow:0 1px 2px rgba(0,0,0,.04);
+  }
+  .left {
+    background:var(--panel); padding:34px 34px 28px;
+    display:flex; flex-direction:column; justify-content:center;
+    border-right:1px solid #dedede; position:relative;
+  }
+  .copy {
+    position:absolute; right:24px; top:18px; border:0; background:transparent;
+    color:#888; font-size:24px; cursor:pointer; padding:4px 8px;
+  }
+  .copy:hover { color:var(--blue); }
+  .formula {
+    text-align:center; font-family:Georgia,serif; font-size:32px;
+    font-style:italic; margin:8px 0 58px;
+  }
+  .formula sup { font-size:.55em; }
+  .equation {
+    text-align:center; font-family:Georgia,serif; font-size:clamp(22px,3vw,30px);
+    color:#666; margin-bottom:20px; white-space:nowrap;
+  }
+  .equation sup { font-size:.62em; }
+  .control {
+    display:grid; grid-template-columns:minmax(110px,1fr) 34px minmax(130px,1.15fr);
+    align-items:center; gap:12px; margin:8px 0;
+  }
+  .control label { font-size:20px; }
+  .value { text-align:center; font-family:Georgia,serif; font-size:18px; }
+  input[type=range] {
+    width:100%; appearance:none; height:36px; border-radius:22px;
+    background:#e7e7e7; outline:none; margin:0; cursor:pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    appearance:none; width:29px; height:29px; border-radius:50%;
+    background:#fff; box-shadow:0 1px 3px #ccc;
+  }
+  input[type=range]::-moz-range-thumb {
+    width:29px; height:29px; border:0; border-radius:50%;
+    background:#fff; box-shadow:0 1px 3px #ccc;
+  }
+  .right {
+    padding:42px 30px 30px; display:flex; flex-direction:column;
+    justify-content:flex-start; align-items:center; min-width:0;
+  }
+  .move-title { font-size:14px; font-weight:600; margin:20px 0 16px; text-align:center; }
+  .legend { display:flex; gap:32px; color:#666; font-size:12px; margin-bottom:20px; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:8px; }
+  .start { background:var(--blue-light); } .end { background:var(--blue); }
+  .arrow {
+    width:90px; height:32px; margin:0 auto 12px; overflow:visible;
+  }
+  .number-line { width:100%; max-width:440px; height:155px; position:relative; }
+  .baseline { position:absolute; left:2%; right:2%; top:86px; height:1px; background:#111; }
+  .ticks { position:absolute; left:8%; right:8%; top:35px; height:52px;
+    display:flex; justify-content:center; align-items:stretch; gap:0; }
+  .tick { width:19px; border-left:1px dashed #ccc; position:relative; flex:0 1 19px; }
+  .digit-row { position:absolute; top:56px; left:8%; right:8%; display:flex;
+    justify-content:center; gap:0; font:13px Georgia,serif; color:#777; }
+  .digit-row span { width:19px; text-align:center; }
+  .digit-row span:first-child { color:#111; }
+  .marker {
+    position:absolute; top:82px; width:9px; height:9px; border-radius:50%;
+    transform:translateX(-50%);
+  }
+  .marker.start { left:43%; } .marker.end { left:68%; }
+  .red-dot { position:absolute; top:65px; left:80%; width:5px; height:5px;
+    border-radius:50%; background:#f04444; }
+  .caption { color:#777; font-size:12px; margin-top:0; text-align:center; line-height:1.5; }
+  .status { margin-top:8px; color:#555; font-size:13px; text-align:center; min-height:34px; }
+  @media (max-width:700px) {
+    body { padding:10px; align-items:flex-start; }
+    .app { grid-template-columns:1fr; border-radius:28px; }
+    .left { border-right:0; border-bottom:1px solid #dedede; padding:48px 22px 25px; }
+    .formula { margin-bottom:38px; }
+    .right { min-height:310px; padding:16px 20px 25px; }
+    .control { grid-template-columns:100px 28px minmax(100px,1fr); gap:8px; }
+    .control label { font-size:17px; }
+  }
+</style>
+</head>
+<body>
+<main class="app" aria-label="Aplicação interativa de notação científica">
+  <section class="left">
+    <button class="copy" id="copy" title="Copiar resultado" aria-label="Copiar resultado">▢</button>
+    <div class="formula">a × 10<sup>n</sup></div>
+    <div class="equation" id="equation">3 × 10<sup>4</sup> = 30000</div>
+
+    <div class="control">
+      <label for="coefficient">Coeficiente</label>
+      <output class="value" id="coefficientValue">3</output>
+      <input id="coefficient" type="range" min="1" max="9.99" step="0.01" value="3">
+    </div>
+    <div class="control">
+      <label for="exponent">Expoente</label>
+      <output class="value" id="exponentValue">4</output>
+      <input id="exponent" type="range" min="-9" max="9" step="1" value="4">
+    </div>
+  </section>
+
+  <section class="right">
+    <div class="move-title" id="moveTitle">Desloca a vírgula 4 casas para a direita</div>
+    <div class="legend">
+      <span><i class="dot start"></i>início</span>
+      <span><i class="dot end"></i>nova posição</span>
+    </div>
+    <svg class="arrow" viewBox="0 0 100 34" role="img" aria-label="Seta a indicar a direção do movimento">
+      <path id="arrowLine" d="M5 17 H88 M77 6 L89 17 L77 28" fill="none" stroke="#0785f8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div class="number-line">
+      <div class="ticks" id="ticks"></div>
+      <div class="digit-row" id="digitRow"></div>
+      <div class="baseline"></div>
+      <span class="marker start" id="startMarker"></span>
+      <span class="marker end" id="endMarker"></span>
+      <span class="red-dot"></span>
+    </div>
+    <div class="caption" id="caption">A vírgula desloca-se 4 casas para a direita ao multiplicar por 10⁴.</div>
+    <div class="status" id="status" aria-live="polite"></div>
+  </section>
+</main>
+<script>
+(() => {
+  const coeff = document.getElementById('coefficient');
+  const exp = document.getElementById('exponent');
+  const coeffVal = document.getElementById('coefficientValue');
+  const expVal = document.getElementById('exponentValue');
+  const equation = document.getElementById('equation');
+  const moveTitle = document.getElementById('moveTitle');
+  const caption = document.getElementById('caption');
+  const ticks = document.getElementById('ticks');
+  const digitRow = document.getElementById('digitRow');
+  const startMarker = document.getElementById('startMarker');
+  const endMarker = document.getElementById('endMarker');
+  const arrowLine = document.getElementById('arrowLine');
+  const status = document.getElementById('status');
+
+  const fmt = (n, max=8) => new Intl.NumberFormat('pt-PT', {
+    maximumFractionDigits:max, useGrouping:false
+  }).format(n);
+
+  function update() {
+    const a = Number(coeff.value);
+    const n = Number(exp.value);
+    const result = a * Math.pow(10, n);
+    const aText = fmt(a, 2);
+    const resultText = fmt(result, 10);
+    coeffVal.textContent = aText;
+    expVal.textContent = n;
+    equation.innerHTML = `${aText} × 10<sup>${n < 0 ? '−' + Math.abs(n) : n}</sup> = ${resultText}`;
+
+    const places = Math.abs(n);
+    const direction = n > 0 ? 'direita' : n < 0 ? 'esquerda' : '';
+    moveTitle.textContent = n === 0
+      ? 'A vírgula não se desloca'
+      : `Desloca a vírgula ${places} ${places === 1 ? 'casa' : 'casas'} para a ${direction}`;
+    caption.textContent = n === 0
+      ? 'Multiplicar por 10⁰ mantém o número igual.'
+      : `Ao multiplicar por 10${n < 0 ? '⁻' + places : '⁺' + places}, a vírgula desloca-se ${places} ${places === 1 ? 'casa' : 'casas'} para a ${direction}.`;
+
+    // Build a simple digit track that illustrates the movement.
+    const plain = a.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+    const digits = plain.replace('.', '').split('');
+    const shown = [...digits, '0','0','0','0','0','0','0','0','0','0','0'];
+    digitRow.innerHTML = '';
+    ticks.innerHTML = '';
+    const count = Math.min(9, Math.max(5, places + 2));
+    const startPct = 50 - count * 9.5 / 2;
+    for (let i=0; i<count; i++) {
+      const t = document.createElement('span');
+      t.className = 'tick';
+      ticks.appendChild(t);
+      const d = document.createElement('span');
+      d.textContent = shown[i] ?? '0';
+      digitRow.appendChild(d);
+    }
+    const start = 50 - (count-1)*9.5/2;
+    const shift = n === 0 ? 0 : Math.min(places, 4) * 9.5 * (n > 0 ? 1 : -1);
+    startMarker.style.left = `${start}%`;
+    endMarker.style.left = `${Math.max(8, Math.min(92, start + shift))}%`;
+    if (n < 0) {
+      arrowLine.setAttribute('d','M95 17 H12 M23 6 L11 17 L23 28');
+    } else {
+      arrowLine.setAttribute('d','M5 17 H88 M77 6 L89 17 L77 28');
+    }
+    if (n === 0) {
+      arrowLine.style.opacity = '.25';
+      startMarker.style.display = 'none';
+      endMarker.style.display = 'none';
+    } else {
+      arrowLine.style.opacity = '1';
+      startMarker.style.display = 'block';
+      endMarker.style.display = 'block';
+    }
+    status.textContent = `Resultado: ${resultText}`;
+  }
+  coeff.addEventListener('input', update);
+  exp.addEventListener('input', update);
+  document.getElementById('copy').addEventListener('click', async () => {
+    const a = Number(coeff.value), n = Number(exp.value);
+    const text = `${fmt(a,2)} × 10^${n} = ${fmt(a*Math.pow(10,n),10)}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      status.textContent = 'Resultado copiado!';
+    } catch {
+      status.textContent = text;
+    }
+  });
+  update();
+})();
+</script>
+</body>
+</html>
